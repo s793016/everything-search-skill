@@ -9,13 +9,13 @@ Search files and folders on Windows instantly by calling the Everything SDK DLL 
 
 It searches names/paths only (Everything's index), not file contents. For text inside files in a project, use Grep.
 
-## ⚠️ Token Budget Rules
+## Paging
 
-**Never dump hundreds of results into context.** Always paginate:
+Each call returns 10 results by default, because long listings fill the context.
 
-- `-n` / `--max-results`: **default 10, never exceed 20** unless the user asks
+- `-n` / `--max-results`: raise it when the task needs the full list, and redirect the output to a file instead of printing it
 - `-o` / `--offset`: page 1 = 0, page 2 = 10, …
-- The output shows `Found X of TOTAL` — tell the user the total, and fetch more pages only when asked
+- The output shows `Found X of TOTAL`; tell the user the total when you show only part of it
 
 ## Usage
 
@@ -79,97 +79,11 @@ Quoting: wrap the whole query in double quotes for Bash. If the query itself con
 - `modified` / `modified-desc` (13 / 14)
 - Any other raw SDK sort number also works (e.g. `22` = recently changed, newest first)
 
-## Natural Language → SDK Query Mapping
+## Translating requests into queries
 
-When user describes something in natural language, convert to Everything SDK syntax.
-
-### Time-based queries
-| User says | SDK query |
-|-----------|-----------|
-| "昨天下載的壓縮包" | `ext:zip|rar|7z datemodified:yesterday` |
-| "上周導出的發票 Excel" | `ext:xlsx|xls datemodified:lastweek invoice` |
-| "最近三天修改過的代碼" | `ext:py|js|ts|java|go datemodified:3daysago` |
-| "今年生成的 PDF 合同" | `ext:pdf datemodified:thisyear contract` |
-| "上个月改过的 PPT" | `ext:pptx|ppt datemodified:lastmonth` |
-| "昨晚8點之後的日誌" | `ext:log datemodified:yesterday` |
-| "去年所有對帳單" | `ext:xlsx|pdf datemodified:lastyear` |
-
-### File type / extension queries
-| User says | SDK query |
-|-----------|-----------|
-| "所有 design 關鍵字 PSD" | `ext:psd design` |
-| "所有 .env 文件" | `.env` |
-| "所有 mkv 影片" | `ext:mkv` |
-| "所有 README Markdown" | `readme ext:md` |
-| "所有 config 結尾 YAML" | `endwith:config ext:yml|yaml` |
-| "所有 key/pem 證書" | `ext:key|pem|crt|cer` |
-
-### Location / path queries
-| User says | SDK query |
-|-----------|-----------|
-| "Downloads 大包安裝檔" | `path:Downloads\ size:>100mb ext:exe|msi|dmg` |
-| "桌面 PDF" | `path:Desktop\ ext:pdf` |
-| "project-x 目錄日誌" | `path:project-x\ ext:log` |
-| "D盤 workspace 圖片" | `path:D:\workspace\ ext:jpg|png|gif|svg` |
-| "我的文檔 發票相關" | `path:"My Documents"\ invoice` |
-| "VSCode 設定 JSON" | `path:Code\User\ ext:json` |
-
-### Keyword combinations (AND/OR/NOT)
-| User says | SDK query |
-|-----------|-----------|
-| "design 和 review 的文件" | `design review` |
-| "invoice 或 bill 的 Excel" | `invoice\|bill ext:xlsx|xls` |
-| "draft 但不含 backup" | `draft !backup` |
-| "名字有 v2 和 final" | `v2 final` |
-| "2024 或 2025 年規劃" | `2024\|2025 plan` |
-
-### Cleanup / troubleshooting
-| User says | SDK query |
-|-----------|-----------|
-| "C 盤大影片準備刪" | `path:C:\ size:>500mb ext:mp4|mkv|avi|mov` |
-| "最近7天 1GB+ 日誌" | `ext:log datemodified:thisweek size:>1gb` |
-| "重複圖片清空間" | `sizedupe ext:jpg|png|gif` |
-| "所有空資料夾" | `empty` |
-| "小於 10KB 可疑設定" | `size:<10kb ext:cfg|ini|yaml|json|xml` |
-| "下載目錄超過 5GB 壓縮檔" | `path:Downloads\ size:>5gb ext:zip|rar|7z|iso` |
-
-### Dev / Ops
-| User says | SDK query |
-|-----------|-----------|
-| "最近改的 docker-compose" | `docker-compose ext:yml|yaml datemodified:today` |
-| "上周改的 K8s YAML" | `ext:yaml datemodified:lastweek kubernetes\|k8s\|deploy` |
-| "含 test 的 Python 測試" | `ext:py test` |
-| "最近一天的 .log" | `ext:log datemodified:today` |
-| "含 error 和 production 的日誌" | `error production ext:log` |
-| "所有 .map source map" | `ext:map` |
-| "所有 package-lock / pnpm-lock" | `lock ext:json` |
-
-### Content search (via regex on filenames)
-| User says | SDK query |
-|-----------|-----------|
-| "美剧第幾集 rmvb" | `regex:".*\.S\d{2}E\d{2}\..*\.rmvb"` |
-| "日期命名日誌 20240623.log" | `regex:"\d{8}\.log"` |
-| "版本號安裝包 v1.2.3" | `regex:"v\d+\.\d+\.\d+"` |
-| "連續分卷壓縮 part1/2/3" | `regex:"part\d+"` |
-| "6位數字ID的圖片" | `regex:"\d{6}\.(jpg|png)"` |
-
-### Office / daily
-| User says | SDK query |
-|-----------|-----------|
-| "2024 年度工作總結" | `2024 總結 ext:docx|doc|pdf` |
-| "會議紀要 Word" | `meeting\|minutes ext:docx|doc` |
-| "帶'簡歷'的 PDF" | `resume\|簡歷\|CV ext:pdf` |
-| "帶'投遞'的簡歷" | `投遞 ext:pdf|docx` |
-| "keynote 演示稿" | `keynote ext:key|keynote` |
-
-### Multi-dimensional combinations
-| User says | SDK query |
-|-----------|-----------|
-| "上周 Downloads 驅動安裝包" | `path:Downloads\ driver ext:inf|exe|msi datemodified:lastweek` |
-| "今年 project-x 效能測試報告" | `path:project-x\ performance\|benchmark ext:pdf|xlsx datemodified:thisyear` |
-| "桌面最近修改 Excel" | `path:Desktop\ ext:xlsx|xls datemodified:today` |
-| "workspace 1GB+ 日誌" | `path:workspace\ size:>1gb ext:log` |
-| "我的文檔近三個月發票 PDF" | `path:"My Documents"\ invoice ext:pdf datemodified:90daysago` |
+- File names here may be Chinese or English. Search the user's own word together with its likely translation: `發票|invoice ext:xlsx|xls`.
+- `|` is a plain character in a query; do not escape it.
+- Match the date range the user asked for. "The last 7 days" is not the same range as `thisweek`; when no keyword fits, give an explicit date such as `dm:>=2026-12-16`.
 
 ## ⚠️ Slow Queries (date created / unindexed properties)
 

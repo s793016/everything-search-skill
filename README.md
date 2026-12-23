@@ -6,7 +6,7 @@ The skill calls the Everything SDK (`Everything64.dll`) directly through Python 
 
 - Full Everything query syntax (`ext:`, `size:`, `dm:`, `path:`, `regex:`, `sizedupe`, …)
 - Pagination and sorting, kept small by default so results don't flood the context
-- Natural-language → query mapping table (Chinese and English examples) so Claude can turn "昨天下載的壓縮包" into `ext:zip|rar|7z dm:yesterday`
+- Short guidance for turning requests into queries, including searching Chinese and English names together (`發票|invoice ext:xlsx|xls`)
 - Text or JSON output, UTF-8 safe for non-ASCII paths
 
 ## Requirements
